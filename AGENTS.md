@@ -106,6 +106,10 @@ python3 -m unittest discover -s tests -v
 
 ## Conventions
 
+- Commit after every working feature, not at the end of a session. One commit = one feature
+  or fix, tests green before committing.
+- Message format: `feat:`, `fix:`, `test:`, `docs:`, `chore:` + short imperative summary.
+- `pcs.json` stays untracked (tokens). Never commit real secrets.
 - `core/` and `agent/` never import the UI.
 - Every subprocess call gets a timeout.
 - No silent exception swallowing in CLI paths; `-v` style detail is not a goal, clear errors are.
