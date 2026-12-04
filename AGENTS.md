@@ -111,6 +111,8 @@ python3 -m unittest discover -s tests -v
   or fix, tests green before committing.
 - Message format: `feat:`, `fix:`, `test:`, `docs:`, `chore:` + short imperative summary.
 - `pcs.json` stays untracked (tokens). Never commit real secrets.
+- `README.md` is user-facing: update it in the same commit as any user-visible change
+  (new command, flag, behaviour). `AGENTS.md` is for agents and design decisions.
 - `core/` and `agent/` never import the UI.
 - Every subprocess call gets a timeout.
 - No silent exception swallowing in CLI paths; `-v` style detail is not a goal, clear errors are.
