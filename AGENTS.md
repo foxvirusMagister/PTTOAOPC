@@ -99,7 +99,8 @@ machine permanently offline.
 python3 app.py add "DESKTOP-1" AA:BB:CC:DD:EE:01 192.168.1.10 --token s3cret
 python3 app.py list --check
 python3 app.py wake "DESKTOP-1"
-python3 app.py scan --add
+python3 app.py scan --add --token s3cret
+python3 app.py token "DESKTOP-1" s3cret
 python3 app.py agent --token s3cret --dry-run
 python3 -m unittest discover -s tests -v
 ```

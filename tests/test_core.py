@@ -76,6 +76,16 @@ class StoreTests(unittest.TestCase):
         self.assertEqual(len(result), 1)
         self.assertEqual(result[0].ip, "10.0.0.2")
 
+    def test_merge_keeps_stored_token(self) -> None:
+        stored = PC(name="a", mac="aa:bb:cc:dd:ee:01", ip="10.0.0.1", token="tok")
+        incoming = PC(name="a", mac="aa:bb:cc:dd:ee:01", ip="10.0.0.9")
+        self.assertEqual(store.merge([stored], incoming)[0].token, "tok")
+
+    def test_merge_accepts_new_token(self) -> None:
+        stored = PC(name="a", mac="aa:bb:cc:dd:ee:01", ip="10.0.0.1", token="old")
+        incoming = PC(name="a", mac="aa:bb:cc:dd:ee:01", ip="10.0.0.1", token="new")
+        self.assertEqual(store.merge([stored], incoming)[0].token, "new")
+
     def test_rejects_bad_ip(self) -> None:
         with self.assertRaises(ValueError):
             PC(name="x", mac="aa:bb:cc:dd:ee:01", ip="192.168.1.999")

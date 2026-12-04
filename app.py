@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import socket
+import sys
 from pathlib import Path
 
 from core import agent_client, discovery, status, store, wol
@@ -43,8 +44,16 @@ def cmd_list(args) -> None:
 
 def cmd_add(args) -> None:
     pc = PC(name=args.name, mac=args.mac, ip=args.ip, token=args.token or "", port=args.port)
-    save(args, store.upsert(load(args), pc))
+    save(args, store.merge(load(args), pc))
     print(f"saved {pc.name} ({pc.ip}, {pc.mac})")
+
+
+def cmd_token(args) -> None:
+    pcs = load(args)
+    pc = find(pcs, args.key)
+    pc.token = args.token
+    save(args, store.upsert(pcs, pc))
+    print(f"token set for {pc.name}")
 
 
 def cmd_remove(args) -> None:
@@ -85,15 +94,19 @@ def cmd_scan(args) -> None:
         for item in found:
             if not item.get("mac"):
                 continue
-            pcs = store.upsert(pcs, PC(
+            pcs = store.merge(pcs, PC(
                 name=item.get("name") or item["ip"],
                 mac=item["mac"],
                 ip=item["ip"],
+                token=args.token,
                 port=args.port,
             ))
             added += 1
         save(args, pcs)
-        print(f"added {added} PC(s) to {args.config} (tokens still empty: set them to control them)")
+        print(f"added {added} PC(s) to {args.config}")
+        missing = [pc.name for pc in pcs if not pc.token]
+        if missing:
+            print(f"no token yet: {', '.join(missing)}. set it: app.py token <name> <token>")
 
 
 def cmd_web(args) -> None:
@@ -116,7 +129,7 @@ def cmd_import(args) -> None:
     pcs = load(args)
     incoming = store.load(args.path)
     for pc in incoming:
-        pcs = store.upsert(pcs, pc)
+        pcs = store.merge(pcs, pc)
     save(args, pcs)
     print(f"imported {len(incoming)} PC(s), {len(pcs)} total")
 
@@ -159,7 +172,13 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--subnet", help="CIDR, default: local /24")
     p.add_argument("--port", type=int, default=DEFAULT_PORT)
     p.add_argument("--add", action="store_true", help="add found PCs to the inventory")
+    p.add_argument("--token", default="", help="agent token to store for added PCs")
     p.set_defaults(func=cmd_scan)
+
+    p = sub.add_parser("token", help="set the agent token for a PC")
+    p.add_argument("key")
+    p.add_argument("token")
+    p.set_defaults(func=cmd_token)
 
     p = sub.add_parser("web", help="cut or restore internet access")
     p.add_argument("state", choices=("on", "off"))
@@ -191,7 +210,11 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main() -> int:
     args = build_parser().parse_args()
-    args.func(args)
+    try:
+        args.func(args)
+    except (agent_client.AgentError, ValueError, OSError, RuntimeError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
     return 0
 
 

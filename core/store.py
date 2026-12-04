@@ -35,3 +35,13 @@ def save(path, pcs: list[PC]) -> None:
 def upsert(pcs: list[PC], pc: PC) -> list[PC]:
     """Replace the entry with the same MAC, keeping the rest."""
     return [item for item in pcs if item.mac != pc.mac] + [pc]
+
+
+def merge(pcs: list[PC], pc: PC) -> list[PC]:
+    """Upsert, keeping the stored token when the incoming entry has none."""
+    if not pc.token:
+        for item in pcs:
+            if item.mac == pc.mac:
+                pc.token = item.token
+                break
+    return upsert(pcs, pc)
