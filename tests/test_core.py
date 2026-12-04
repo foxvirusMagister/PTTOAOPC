@@ -94,14 +94,22 @@ class StoreTests(unittest.TestCase):
 class FirewallTests(unittest.TestCase):
     def test_block_commands(self) -> None:
         commands = firewall.web_off(execute=False)
-        self.assertEqual(len(commands), 2)
+        self.assertEqual(len(commands), 3)
         self.assertTrue(all("action=block" in cmd for cmd in commands))
-        self.assertTrue(any("remoteport=80,443" in cmd for cmd in commands))
+        self.assertTrue(any("remoteport=80 " in cmd for cmd in commands))
+        self.assertTrue(any("remoteport=443" in cmd and "protocol=TCP" in cmd for cmd in commands))
+        self.assertTrue(any("remoteport=443" in cmd and "protocol=UDP" in cmd for cmd in commands))
 
     def test_unblock_commands(self) -> None:
         commands = firewall.web_on(execute=False)
-        self.assertEqual(len(commands), 2)
+        self.assertEqual(len(commands), 3)
         self.assertTrue(all("delete" in cmd for cmd in commands))
+
+    def test_rule_names(self) -> None:
+        self.assertEqual(
+            firewall.RULES,
+            ("PTTOAOPC-WebBlock-TCP80", "PTTOAOPC-WebBlock-TCP443", "PTTOAOPC-WebBlock-UDP443"),
+        )
 
 
 class AuthTests(unittest.TestCase):
@@ -142,8 +150,15 @@ class AgentIntegrationTests(unittest.TestCase):
 
     def test_web_off_dry_run(self) -> None:
         result = agent_client.command(self.pc(), "web_off")
-        self.assertTrue(result["web_blocked"])
-        self.assertEqual(len(result["commands"]), 2)
+        self.assertFalse(result["executed"])
+        self.assertIsNone(result["web_blocked"])
+        self.assertEqual(len(result["commands"]), 3)
+
+    def test_status_reports_diagnostics(self) -> None:
+        result = agent_client.command(self.pc(), "status")
+        for key in ("dry_run", "web_blocked", "firewall_profiles", "internet_443"):
+            self.assertIn(key, result)
+        self.assertTrue(result["dry_run"])
 
     def test_wrong_token_rejected(self) -> None:
         with self.assertRaises(agent_client.AgentError):

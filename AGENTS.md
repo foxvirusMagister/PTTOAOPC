@@ -82,9 +82,11 @@ Import merges by MAC.
 
 ## Firewall rules
 
-Names: `PTTOAOPC-WebBlock-TCP`, `PTTOAOPC-WebBlock-UDP443`, outbound block, `profile=any`.
-`web_on` deletes them. Rule state is re-checked on agent start so a crash cannot leave a
-machine permanently offline.
+Names: `PTTOAOPC-WebBlock-TCP80`, `-TCP443`, `-UDP443`, outbound block, `profile=any`,
+`enable=yes`. `web_on` deletes them by name.
+After applying, the agent re-reads the rules and firewall profile state and returns
+`executed` + `web_blocked` + `firewall_profiles`, so a false "success" is visible.
+Rule state is re-checked on agent start so a crash cannot leave a machine permanently offline.
 
 ## Roadmap
 

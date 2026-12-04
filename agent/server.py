@@ -39,27 +39,48 @@ def local_mac() -> str:
     return ":".join(f"{(node >> shift) & 0xFF:02x}" for shift in (40, 32, 24, 16, 8, 0))
 
 
+def _probe(host: str, port: int, timeout: float = 2.0) -> bool:
+    try:
+        with socket.create_connection((host, port), timeout=timeout):
+            return True
+    except OSError:
+        return False
+
+
 def dispatch(cmd: str, args: dict, dry_run: bool) -> dict:
     if cmd == "ping":
         return {"pong": True, "time": time.time()}
     if cmd == "status":
-        return {"firewall_web_blocked": firewall.web_blocked()}
+        current = firewall.state()
+        return {
+            "dry_run": dry_run,
+            "web_blocked": current["web_blocked"],
+            "firewall_profiles": current["profiles"],
+            "internet_443": _probe("1.1.1.1", 443),
+        }
     if cmd in ("web_off", "web_on"):
         if os.name != "nt" and not dry_run:
             raise CommandError("firewall commands are Windows-only; restart with --dry-run")
         commands = firewall.web_off(not dry_run) if cmd == "web_off" else firewall.web_on(not dry_run)
         if dry_run:
             print(f"[agent] dry-run {cmd}: {commands}", flush=True)
-        return {"commands": commands, "web_blocked": cmd == "web_off"}
+            return {"commands": commands, "executed": False, "web_blocked": None}
+        current = firewall.state()
+        return {
+            "commands": commands,
+            "executed": True,
+            "web_blocked": current["web_blocked"],
+            "firewall_profiles": current["profiles"],
+        }
     if cmd in ("shutdown", "reboot"):
         if os.name != "nt" and not dry_run:
             raise CommandError("power commands are Windows-only; restart with --dry-run")
         flag = "/s" if cmd == "shutdown" else "/r"
         if dry_run:
             print(f"[agent] dry-run {cmd}: shutdown {flag} /t 0", flush=True)
-        else:
-            subprocess.run(["shutdown", flag, "/t", "0"], check=True)
-        return {"executed": cmd}
+            return {"executed": False, "dry_run": True}
+        subprocess.run(["shutdown", flag, "/t", "0"], check=True)
+        return {"executed": True, "dry_run": False}
     raise CommandError(f"unknown command: {cmd}")
 
 

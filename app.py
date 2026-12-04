@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import socket
 import sys
 from pathlib import Path
@@ -111,7 +112,20 @@ def cmd_scan(args) -> None:
 
 def cmd_web(args) -> None:
     pc = find(load(args), args.key)
-    print(agent_client.command(pc, "web_off" if args.state == "off" else "web_on"))
+    want_off = args.state == "off"
+    result = agent_client.command(pc, "web_off" if want_off else "web_on")
+    print(json.dumps(result, indent=2, ensure_ascii=False))
+    if not result.get("executed", True):
+        print("warning: agent runs in dry-run, nothing was changed")
+    elif want_off and not result.get("web_blocked"):
+        print("warning: block rules not found after applying, run diag")
+    elif not want_off and result.get("web_blocked"):
+        print("warning: block rules still present after removal")
+
+
+def cmd_diag(args) -> None:
+    pc = find(load(args), args.key)
+    print(json.dumps(agent_client.command(pc, "status"), indent=2, ensure_ascii=False))
 
 
 def cmd_power(args) -> None:
@@ -189,6 +203,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("state", choices=("shutdown", "reboot"))
     p.add_argument("key")
     p.set_defaults(func=cmd_power)
+
+    p = sub.add_parser("diag", help="agent firewall and network state")
+    p.add_argument("key")
+    p.set_defaults(func=cmd_diag)
 
     p = sub.add_parser("export", help="write the inventory to another file")
     p.add_argument("path", type=Path)
